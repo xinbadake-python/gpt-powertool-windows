@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -183,6 +184,78 @@ internal static class TimingBridge
     }
 
     const string TimingPrefix = "GPTPT_TIMING_";
+    const string DesktopFamily = "OpenAI.Codex_2p2nqsd0c76g0";
+    const int InsufficientBuffer = 122;
+    const uint HeadPackages = 0x10;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int FindPackagesByPackageFamily(string family, uint filters, ref uint count,
+        IntPtr names, ref uint chars, IntPtr buffer, IntPtr properties);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int GetPackagePathByFullName(string name, ref uint length, StringBuilder path);
+
+    static bool SamePath(string a, string b)
+    {
+        if (String.IsNullOrEmpty(a) || String.IsNullOrEmpty(b)) return false;
+        try
+        {
+            return String.Equals(
+                Path.GetFullPath(a).TrimEnd('\\', '/'),
+                Path.GetFullPath(b).TrimEnd('\\', '/'),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
+        catch (NotSupportedException) { return false; }
+        catch (PathTooLongException) { return false; }
+    }
+
+    // The desktop supplies our bridge as CODEX_CLI_PATH to its tool launchers,
+    // but they do not inherit the private environment for app-server timing.
+    static string FindRegisteredCli()
+    {
+        uint count = 0, chars = 0;
+        if (FindPackagesByPackageFamily(DesktopFamily, HeadPackages, ref count, IntPtr.Zero,
+                ref chars, IntPtr.Zero, IntPtr.Zero) != InsufficientBuffer ||
+            count == 0 || count >= 1024 || chars == 0 || chars >= 1048576) return null;
+
+        var names = Marshal.AllocHGlobal(checked((int)count * IntPtr.Size));
+        var buffer = Marshal.AllocHGlobal(checked((int)chars * sizeof(char)));
+        var properties = Marshal.AllocHGlobal(checked((int)count * sizeof(uint)));
+        try
+        {
+            if (FindPackagesByPackageFamily(DesktopFamily, HeadPackages, ref count, names,
+                    ref chars, buffer, properties) != 0) return null;
+
+            string latest = null;
+            Version latestVersion = null;
+            for (var i = 0; i < count; ++i)
+            {
+                var name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(names, i * IntPtr.Size));
+                var fields = name == null ? new string[0] : name.Split('_');
+                Version version;
+                if (fields.Length != 5 || !Version.TryParse(fields[1], out version) ||
+                    (latestVersion != null && version <= latestVersion)) continue;
+
+                uint length = 0;
+                if (GetPackagePathByFullName(name, ref length, null) != InsufficientBuffer ||
+                    length == 0 || length > 32768) continue;
+                var package = new StringBuilder((int)length);
+                if (GetPackagePathByFullName(name, ref length, package) != 0) continue;
+                var cli = Path.Combine(package.ToString(), "app", "resources", "codex.exe");
+                if (!File.Exists(cli)) continue;
+                latest = cli;
+                latestVersion = version;
+            }
+            return latest;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(properties);
+            Marshal.FreeHGlobal(buffer);
+            Marshal.FreeHGlobal(names);
+        }
+    }
 
     static int Main(string[] args)
     {
@@ -203,19 +276,34 @@ internal static class TimingBridge
         var native = Environment.GetEnvironmentVariable(TimingPrefix + "NATIVE");
         var destination = Environment.GetEnvironmentVariable(TimingPrefix + "CAPTURE");
         var home = Environment.GetEnvironmentVariable("CODEX_HOME");
+        var expectedHome = Environment.GetEnvironmentVariable(TimingPrefix + "HOME");
         var control = Environment.GetEnvironmentVariable(TimingPrefix + "CONTROL");
-        if (String.IsNullOrEmpty(native) || !Path.IsPathRooted(native) ||
-            !String.Equals(Path.GetFileName(native), "codex.exe", StringComparison.OrdinalIgnoreCase) ||
-            !String.Equals(home, Environment.GetEnvironmentVariable(TimingPrefix + "HOME"),
-                           StringComparison.OrdinalIgnoreCase)) return 2;
-        // The b executable can only write alongside its own instance-local installation.
         var dir = Environment.GetEnvironmentVariable(TimingPrefix + "DIR");
-        if (!String.IsNullOrEmpty(destination) &&
-            (!String.Equals(Path.GetDirectoryName(destination), dir, StringComparison.OrdinalIgnoreCase) ||
-             !Regex.IsMatch(Path.GetFileName(destination), @"^capture-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}\.jsonl$") ||
-             !String.Equals(control, Path.Combine(dir, "continuous.enabled"), StringComparison.OrdinalIgnoreCase)))
+        var captureRequested = !String.IsNullOrEmpty(destination);
+        var appServer = args.Contains("app-server") && !args.Contains("--help") && captureRequested;
+        if (!captureRequested && String.IsNullOrEmpty(native))
+        {
+            native = FindRegisteredCli();
+            if (native == null)
+            {
+                Console.Error.WriteLine("GPT PowerTool: the registered Codex Desktop CLI is unavailable.");
+                return 2;
+            }
+        }
+        if (String.IsNullOrEmpty(native) || !Path.IsPathRooted(native) ||
+            !String.Equals(Path.GetFileName(native), "codex.exe", StringComparison.OrdinalIgnoreCase))
             return 2;
-        var appServer = args.Contains("app-server") && !args.Contains("--help") && !String.IsNullOrEmpty(destination);
+        if (captureRequested || !String.IsNullOrEmpty(expectedHome))
+        {
+            if (!SamePath(home, expectedHome)) return 2;
+        }
+        // Only write alongside the bound timing directory.
+        if (captureRequested &&
+            (String.IsNullOrEmpty(dir) ||
+             !SamePath(Path.GetDirectoryName(destination), dir) ||
+             !Regex.IsMatch(Path.GetFileName(destination), @"^capture-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}\.jsonl$") ||
+             !SamePath(control, Path.Combine(dir, "continuous.enabled"))))
+            return 2;
         var info = new ProcessStartInfo(native) {
             Arguments = (appServer ? "-c features.runtime_metrics=true " : "") + String.Join(" ", args.Select(Quote)),
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
@@ -224,6 +312,8 @@ internal static class TimingBridge
         info.EnvironmentVariables.Remove(TimingPrefix + "CONTROL");
         info.EnvironmentVariables.Remove(TimingPrefix + "CAPTURE");
         info.EnvironmentVariables.Remove(TimingPrefix + "NATIVE");
+        info.EnvironmentVariables.Remove(TimingPrefix + "HOME");
+        info.EnvironmentVariables.Remove(TimingPrefix + "DIR");
         if (!appServer)
         {
             using (var passthrough = Process.Start(info))
