@@ -1,0 +1,84 @@
+/* Trusted local presentation layer, bundled with the renderer stylesheet.
+   Keep every rule scoped to the active dark skin. Light mode stays native.
+   This is application-owned CSS, separate from imported Safe CSS themes. */
+
+html[data-dream-skin="active"][data-dream-shell="dark"] {
+  --ds-text: #bbc5d2 !important;
+  --ds-text-rgb: 187 197 210 !important;
+  --ds-muted: #96a3b4 !important;
+  --ds-muted-rgb: 150 163 180 !important;
+  --ds-theme-color-text: var(--ds-text) !important;
+  --ds-theme-color-muted: var(--ds-muted) !important;
+  --ds-task-full-veil: linear-gradient(
+    rgb(var(--ds-bg-rgb) / max(var(--ds-upload-bg-alpha, .7), .74)),
+    rgb(var(--ds-bg-rgb) / max(var(--ds-upload-bg-alpha, .7), .74))) !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style] {
+  color: var(--ds-text) !important;
+  line-height: 1.75 !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(p, li):not(pre *, [data-markdown-copy="code-block"] *) {
+  line-height: 1.75 !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(strong, b):not(pre *, [data-markdown-copy="code-block"] *) {
+  color: #d6dde7 !important;
+  font-weight: 650 !important;
+  text-shadow: none !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(h1, h2, h3, h4, h5, h6) {
+  color: #c8d5e5 !important;
+  font-weight: 650 !important;
+  text-shadow: none !important;
+  border-bottom: none !important;
+}
+
+/* Exclude all descendants of block-code surfaces, including nested wrappers. */
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(code, [data-markdown-copy="inline-code"]):not(pre *, [data-markdown-copy="code-block"] *) {
+  background-color: rgba(15, 23, 42, .82) !important;
+  color: #d6b778 !important;
+  border: 1px solid rgba(214, 183, 120, .16) !important;
+  border-radius: 5px !important;
+  padding: 1px 5px !important;
+  margin: 0 1px !important;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace !important;
+  font-size: .94em !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(code, [data-markdown-copy="inline-code"]):not(pre *, [data-markdown-copy="code-block"] *)::before,
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(code, [data-markdown-copy="inline-code"]):not(pre *, [data-markdown-copy="code-block"] *)::after {
+  content: none !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  :is(ul, ol) > li::marker {
+  color: #8196ad !important;
+  font-weight: 500 !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style] a {
+  color: #8fb8d8 !important;
+  text-decoration: underline solid rgba(143, 184, 216, .45) !important;
+  text-underline-offset: 3px !important;
+  text-decoration-thickness: 1px !important;
+}
+
+html[data-dream-skin="active"][data-dream-shell="dark"] [data-markdown-text-style]
+  a:is(:hover, :focus-visible) {
+  color: #b6d3e8 !important;
+  text-decoration-color: currentColor !important;
+}

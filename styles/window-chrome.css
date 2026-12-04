@@ -1,0 +1,48 @@
+/* Newer Windows shells wrap the docked sidebar in a workspace container.
+   Keep the native menu height and clear only the sidebar's top gutter. */
+html[data-dream-skin="active"][data-codex-os="win32"][data-codex-window-chrome="application-menu"]
+  [data-app-shell-workspace-row] > [data-app-shell-workspace] > aside.app-shell-left-panel {
+  margin-top: 0 !important;
+}
+
+/* 26.1117 dropped ApplicationMenuTopBar's old class aliases. The outer
+   native menu strip now owns --header-tint and sits above main, directly
+   over the wallpaper. Extend the existing 70% menu scrim to this anchor.
+   Do not change its drag region, native controls, height or position. */
+html[data-dream-skin="active"][data-codex-os="win32"][data-codex-window-chrome="application-menu"]
+  [data-app-shell-frame][data-app-shell-application-menu-bar="true"] > div[class~="bg-(--header-tint)"] {
+  background: rgb(var(--ds-bg-rgb) / var(--ds-upload-bg-alpha, .7)) !important;
+  color: var(--ds-text) !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 26.1117 adds a decorative backing underneath the active main surface.
+   It inherits bg-surface (70% panel alpha) and would multiply the existing
+   theme scrim to 91% darkness. Paint the wallpaper/scrim once, on body/main.
+   Keep the backing's geometry and all native interaction/layout intact. */
+html[data-dream-skin="active"][data-codex-os="win32"][data-dream-art-wide="true"]
+  [data-app-shell-workspace] > [data-app-shell-surface-backing="true"][aria-hidden="true"] {
+  background: transparent !important;
+}
+
+/* Codex 26.1117 places the titlebar outside main, visually over its scrim.
+   Keep the original glass blur but do not paint a second 70% black surface.
+   Native fixed geometry and click-through behavior remain application-owned. */
+html[data-dream-skin="active"][data-codex-os="win32"]
+  header[data-app-shell-titlebar="true"][data-ds-part="header"] {
+  background: transparent !important;
+  border-bottom: 0 !important;
+}
+
+/* The user's reference has a transparent assistant card with a fine border
+   and native blue user bubbles. Main already supplies the 70% reading veil;
+   another 70% card would leave only 9% artwork instead of the reference 30%.
+   Reset legacy article paint too, while retaining upstream padding/borders. */
+html[data-dream-skin="active"][data-codex-os="win32"][data-dream-shell="dark"]
+  [data-local-conversation-final-assistant="true"][data-ds-part="message"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}

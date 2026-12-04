@@ -1,0 +1,17 @@
+[data-ds-part="sidebar"] {
+  backdrop-filter: blur(8px);
+  border-right-color: var(--ds-theme-color-line);
+}
+[data-ds-part="header"] {
+  backdrop-filter: blur(8px);
+  border-bottom-color: var(--ds-theme-color-line);
+}
+[data-ds-part="composer"] {
+  border-radius: 18px;
+  backdrop-filter: blur(8px);
+  border-color: var(--ds-theme-color-line);
+}
+[data-ds-part="dialog"] {
+  border-radius: 14px;
+  border-color: var(--ds-theme-color-line);
+}

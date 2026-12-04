@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "powertool-glass",
+  "name": "Dusk Current",
+  "image": "background.png",
+  "appearance": "auto",
+  "art": {
+    "focusX": 0.7,
+    "focusY": 0.48,
+    "safeArea": "left",
+    "taskMode": "full"
+  }
+}
